@@ -125,8 +125,8 @@ function getHugginsOptions() {
 
 function getCanvasSize() {
   return {
-    width: Math.max(600, Math.min(1200, readNumber('canvasWidth', 600))),
-    height: Math.max(600, Math.min(1200, readNumber('canvasHeight', 600))),
+    width: readNumber('canvasWidth', 600),
+    height: readNumber('canvasHeight', 600),
   };
 }
 
