@@ -530,6 +530,7 @@ class Tangle extends TangleBase {
             addStrings: true,
             ignoreMask: false,
             tangleRotate: 0,
+            g: undefined,
         };
 
         this.loadOptions(options);
@@ -556,7 +557,7 @@ class Tangle extends TangleBase {
             this.width = maxX - minX;
             this.height = maxY - minY;
         }
-        this.g = createGraphics(this.width, this.height);
+        this.g = options.g || createGraphics(this.width, this.height);
         if (this.tangleRotate) {
             // Translate the center of the tangle back to the center of the bounding rectangle
             const r = radians(this.tangleRotate);
@@ -809,7 +810,7 @@ class GridTangle extends Tangle {
                 );
             }
         }
-        console.log(this.gridPoints);
+        // console.log(this.gridPoints);
     }
 
     /**
@@ -1746,6 +1747,7 @@ class Emingle extends GridTangle {
  * @property {p5.Color} holeFillColor The fill color for the dots. The default is 'black'.
  * @property {boolean} holesShow If true, the dots will be drawn, otherwise they will be left out. The default is true.
  * @property {number} curve If set to 1, the connecting lines will be straight. Increasing values add more curve to the lines. Extreme values distort the curves in interesting ways. The default is 5.
+ * @property {number} lineWidth The thickness of the Huggins curve lines in pixels. The default is 1.
  * @property {value} any Any of the GridTangleOptions may be used here.
  */
 
@@ -1764,15 +1766,21 @@ class Huggins extends GridTangle {
     constructor(mask, options) {
         if (typeof options === 'undefined') options = {};
         options.gridShow = false;
+        options.ignoreMask = true;
         options.allowableOptions = {
             holeDiameter: 'proportional',
             holeFillColor: 'black',
             holesShow: true,
             curve: 5,
+            lineWidth: 1,
         };
         super(mask, options);
 
         this.build = function () {
+            const strokeWidth = typeof this.lineWidth === 'number' ? this.lineWidth : 1;
+            if (strokeWidth !== 1) {
+                this.g.strokeWeight(strokeWidth);
+            }
             if (this.holeDiameter === 'proportional') {
                 this.holeDiameter = Math.min(
                     (typeof this.gridXSpacing === 'object' ? this.gridXSpacing.min : this.gridXSpacing),

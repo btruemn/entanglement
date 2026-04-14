@@ -158,7 +158,7 @@ class GridTangle extends Tangle {
                 );
             }
         }
-        console.log(this.gridPoints);
+        // console.log(this.gridPoints);
     }
 
     /**

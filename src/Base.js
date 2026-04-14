@@ -150,6 +150,7 @@ class Tangle extends TangleBase {
             addStrings: true,
             ignoreMask: false,
             tangleRotate: 0,
+            g: undefined,
         };
 
         this.loadOptions(options);
@@ -176,7 +177,7 @@ class Tangle extends TangleBase {
             this.width = maxX - minX;
             this.height = maxY - minY;
         }
-        this.g = createGraphics(this.width, this.height);
+        this.g = options.g || createGraphics(this.width, this.height);
         if (this.tangleRotate) {
             // Translate the center of the tangle back to the center of the bounding rectangle
             const r = radians(this.tangleRotate);
