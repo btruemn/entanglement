@@ -30,7 +30,10 @@ function setup() {
 
   document.getElementById('holesShow').addEventListener('change', () => redrawHuggins());
   document.getElementById('holeFillColor').addEventListener('input', () => redrawHuggins());
-
+  document.getElementById('tangleRotate').addEventListener('input', () => {
+    document.getElementById('tangleRotateValue').textContent = document.getElementById('tangleRotate').value;
+    redrawHuggins();
+  });
   redrawHuggins();
 }
 
@@ -76,6 +79,7 @@ function randomizeInputs() {
   if (document.getElementById('randomize-gridXVary').checked) setControlValue('gridXVary', randomInt(0, 40));
   if (document.getElementById('randomize-gridYVary').checked) setControlValue('gridYVary', randomInt(0, 40));
   if (document.getElementById('randomize-lineWidth').checked) setControlValue('lineWidth', randomInt(1, 12));
+  if (document.getElementById('randomize-tangleRotate').checked) setControlValue('tangleRotate', randomInt(0, 360));
   if (document.getElementById('randomize-holesShow').checked) document.getElementById('holesShow').checked = Math.random() > 0.2;
   if (document.getElementById('randomize-holeFillColor').checked) document.getElementById('holeFillColor').value = randomHexColor();
   redrawHuggins();
@@ -119,6 +123,7 @@ function getHugginsOptions() {
     gridXVary: readNumber('gridXVary', 0),
     gridYVary: readNumber('gridYVary', 0),
     lineWidth: readNumber('lineWidth', 1),
+    tangleRotate: readNumber('tangleRotate', 0),
   };
 }
 

@@ -25,7 +25,6 @@ class Huggins extends GridTangle {
     constructor(mask, options) {
         if (typeof options === 'undefined') options = {};
         options.gridShow = false;
-        options.ignoreMask = true;
         options.allowableOptions = {
             holeDiameter: 'proportional',
             holeFillColor: 'black',
