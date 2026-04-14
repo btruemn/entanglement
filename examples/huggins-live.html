@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Huggins Live Preview</title>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.6.0/lib/p5.js"></script>
+    <script src="https://unpkg.com/p5.js-svg@1.5.1/dist/p5.svg.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/bmoren/p5.collide2d/p5.collide2d.min.js"></script>
+    <script src="../dist/entanglement.js"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            padding: 16px;
+            gap: 16px;
+        }
+
+        #workspace {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            width: 100%;
+        }
+
+        #controls {
+            width: 320px;
+            min-width: 280px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            max-height: calc(100vh - 64px);
+            overflow: auto;
+        }
+
+        #canvas-container {
+            flex: 1;
+            min-width: 320px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            padding: 12px;
+        }
+
+        #canvas-container canvas {
+            border: 1px solid #bbb;
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .field-row {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .input-row input[type="range"] {
+            flex: 1 1 240px;
+        }
+
+        input[type="number"] {
+            width: 100px;
+            padding: 8px;
+        }
+
+        input[type="range"],
+        button {
+            box-sizing: border-box;
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        button {
+            padding: 10px 16px;
+            font-size: 14px;
+            cursor: pointer;
+            border: 1px solid #888;
+            background: white;
+            border-radius: 6px;
+        }
+
+        .randomize-checkbox {
+            width: 16px;
+            height: 16px;
+            margin-left: auto;
+        }
+
+        #canvas-container {
+            width: min(720px, 100%);
+        }
+
+        canvas {
+            border: 1px solid #bbb;
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Huggins Live Preview</h1>
+        <div id="workspace">
+            <div id="controls">
+                <div class="field-row">
+                    <label for="canvasWidth">Canvas width</label>
+                    <input id="canvasWidth" type="number" min="100" max="1200" value="600" />
+                </div>
+                <div class="field-row">
+                    <label for="canvasHeight">Canvas height</label>
+                    <input id="canvasHeight" type="number" min="100" max="1200" value="600" />
+                </div>
+            <div class="field-row">
+                <label for="holeDiameter">Hole diameter <span id="holeDiameterValue">15</span></label>
+                <div class="input-row">
+                    <input id="holeDiameter" type="range" min="1" max="80" step="1" value="15" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-holeDiameter" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="curve">Curve <span id="curveValue">5</span></label>
+                <div class="input-row">
+                    <input id="curve" type="range" min="0" max="120" step="0.5" value="5" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-curve" />
+                </div>
+            </div>
+            <div class="field-row checkbox-row">
+                <input id="holesShow" type="checkbox" checked />
+                <label for="holesShow">Show holes</label>
+                <input type="checkbox" checked class="randomize-checkbox" id="randomize-holesShow" />
+            </div>
+            <div class="field-row">
+                <label for="holeFillColor">Hole color</label>
+                <div class="input-row">
+                    <input id="holeFillColor" type="color" value="#000000" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-holeFillColor" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="gridSpacing">Grid spacing <span id="gridSpacingValue">50</span></label>
+                <div class="input-row">
+                    <input id="gridSpacing" type="range" min="10" max="150" step="1" value="50" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-gridSpacing" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="gridVary">Grid vary <span id="gridVaryValue">0</span></label>
+                <div class="input-row">
+                    <input id="gridVary" type="range" min="0" max="100" step="1" value="0" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-gridVary" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="gridXVary">Grid X vary <span id="gridXVaryValue">0</span></label>
+                <div class="input-row">
+                    <input id="gridXVary" type="range" min="0" max="100" step="1" value="0" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-gridXVary" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="gridYVary">Grid Y vary <span id="gridYVaryValue">0</span></label>
+                <div class="input-row">
+                    <input id="gridYVary" type="range" min="0" max="100" step="1" value="0" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-gridYVary" />
+                </div>
+            </div>
+            <div class="field-row">
+                <label for="lineWidth">Line width <span id="lineWidthValue">1</span></label>
+                <div class="input-row">
+                    <input id="lineWidth" type="range" min="1" max="40" step="1" value="1" />
+                    <input type="checkbox" checked class="randomize-checkbox" id="randomize-lineWidth" />
+                </div>
+            </div>
+            <div class="button-row">
+                <button id="redraw-button">Redraw</button>
+                <button id="randomize-button">Randomize</button>
+                <button id="export-svg-button">Export SVG</button>
+            </div>
+            </div>
+            <div id="canvas-container"></div>
+        </div>
+    </main>
+    <script src="huggins-live-sketch.js"></script>
+</body>
+
+</html>
