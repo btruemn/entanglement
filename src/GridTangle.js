@@ -91,18 +91,28 @@ class GridTangle extends Tangle {
 
         if (this.gridXDivisions === undefined) {
             const minXSpacing = (typeof this.gridXSpacing === 'object' ? this.gridXSpacing.min : this.gridXSpacing);
-            this.gridXDivisions = (this.width / minXSpacing) + 2;
+            this.gridXDivisions = Math.ceil(this.width / minXSpacing) + 2;
         }
         if (this.gridYDivisions === undefined) {
             const minYSpacing = (typeof this.gridYSpacing === 'object' ? this.gridYSpacing.min : this.gridYSpacing);
-            this.gridYDivisions = (this.height / minYSpacing) + 2;
+            this.gridYDivisions = Math.ceil(this.height / minYSpacing) + 2;
         }
 
+        // Set grid origins in graphics coordinates (graphics buffer is already translated)
+        // For rotated tangles, grid must extend from far edge of buffer to fill all corners at any angle
         if (this.gridXOrigin === undefined) {
-            this.gridXOrigin = -Entanglement.getMinValue(this.gridXSpacing) / 2;
+            if (this.tangleRotate) {
+                this.gridXOrigin = -(this.width / 2) - Entanglement.getMinValue(this.gridXSpacing) / 2;
+            } else {
+                this.gridXOrigin = -Entanglement.getMinValue(this.gridXSpacing) / 2;
+            }
         }
         if (this.gridYOrigin === undefined) {
-            this.gridYOrigin = -Entanglement.getMinValue(this.gridYSpacing) / 2;
+            if (this.tangleRotate) {
+                this.gridYOrigin = -(this.height / 2) - Entanglement.getMinValue(this.gridYSpacing) / 2;
+            } else {
+                this.gridYOrigin = -Entanglement.getMinValue(this.gridYSpacing) / 2;
+            }
         }
     }
 

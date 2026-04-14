@@ -536,37 +536,38 @@ class Tangle extends TangleBase {
         this.loadOptions(options);
 
         const br = this.maskPoly.getBoundingRectangle().copy();
-        this.origin = br.getOrigin();
-        this.width = br.getWidth();
-        this.height = br.getHeight();
+        const canvasW = br.getWidth();
+        const canvasH = br.getHeight();
+        const canvasOrigin = br.getOrigin();
+        const canvasCenterX = canvasOrigin.x + canvasW / 2;
+        const canvasCenterY = canvasOrigin.y + canvasH / 2;
+        
         if (this.tangleRotate) {
-            // Rotate the mask area, but make sure the bounding rectangle always covers at least the original mask area.
-            let minX = this.origin.x;
-            let minY = this.origin.y;
-            let maxX = minX + this.width;
-            let maxY = minY + this.height;
-            br.rotate(this.tangleRotate);
-            const origin = br.getOrigin();
-            const width = br.getWidth();
-            const height = br.getHeight();
-            minX = Math.floor(Math.min(minX, origin.x));
-            minY = Math.floor(Math.min(minY, origin.y));
-            maxX = Math.ceil(Math.max(maxX, origin.x + width));
-            maxY = Math.ceil(Math.max(maxY, origin.y + height));
-            this.origin = new Point(minX, minY);
-            this.width = maxX - minX;
-            this.height = maxY - minY;
+            // For rotated tangles, create a buffer large enough to cover the canvas at any rotation
+            // Use 1.5x the diagonal to provide ~50% safety margin beyond the diagonal
+            const diagonal = Math.sqrt(canvasW * canvasW + canvasH * canvasH);
+            const bufferSize = Math.ceil(diagonal * 1.5);
+            this.width = bufferSize;
+            this.height = bufferSize;
+            // Center the buffer around the canvas center
+            this.origin = new Point(canvasCenterX - bufferSize / 2, canvasCenterY - bufferSize / 2);
+        } else {
+            this.origin = br.getOrigin();
+            this.width = canvasW;
+            this.height = canvasH;
         }
         this.g = options.g || createGraphics(this.width, this.height);
+        if (this.origin.x !== 0 || this.origin.y !== 0) {
+            this.g.translate(-this.origin.x, -this.origin.y);
+        }
         if (this.tangleRotate) {
-            // Translate the center of the tangle back to the center of the bounding rectangle
             const r = radians(this.tangleRotate);
-            const x = this.width / 2;
-            const y = this.height / 2;
-            const dx = Math.floor(x - (x * cos(r) - y * sin(r)));
-            const dy = Math.floor(y - (x * sin(r) + y * cos(r)));
-            this.g.translate(dx, dy);
+            // Rotate around the canvas center (which is now at the center of the expanded buffer)
+            const bufferCenterX = this.width / 2;
+            const bufferCenterY = this.height / 2;
+            this.g.translate(bufferCenterX, bufferCenterY);
             this.g.rotate(r);
+            this.g.translate(-bufferCenterX, -bufferCenterY);
         }
 
         // Set background
@@ -608,15 +609,24 @@ class Tangle extends TangleBase {
             return;
         }
 
-        // Create the mask from the maskPoly
         let mask = createGraphics(this.width, this.height);
         mask.noStroke();
         mask.fill(255, 255, 255, 255);
-        mask.beginShape();
-        for (let p = 0; p < this.maskPoly.vertices.length; p++) {
-            mask.vertex(this.maskPoly.vertices[p].x - this.origin.x, this.maskPoly.vertices[p].y - this.origin.y);
+
+        if (this.tangleRotate) {
+            // Don't clip to the original polygon — fill the whole buffer.
+            // The canvas viewport handles the visible boundary.
+            mask.rect(0, 0, this.width, this.height);
+        } else {
+            mask.beginShape();
+            for (let p = 0; p < this.maskPoly.vertices.length; p++) {
+                mask.vertex(
+                    this.maskPoly.vertices[p].x - this.origin.x,
+                    this.maskPoly.vertices[p].y - this.origin.y
+                );
+            }
+            mask.endShape(CLOSE);
         }
-        mask.endShape(CLOSE);
 
         // Create a masked cloned image
         let clone;
@@ -627,12 +637,15 @@ class Tangle extends TangleBase {
         this.g.image(clone, 0, 0);
 
         // If we are drawing strings, do so now
-        if (this.addStrings) {
+        if (this.addStrings && !this.tangleRotate) {
             this.g.stroke(0);
             this.g.fill(0, 0, 0, 0);
             this.g.beginShape();
             for (let p = 0; p < this.maskPoly.vertices.length; p++) {
-                this.g.vertex(this.maskPoly.vertices[p].x - this.origin.x, this.maskPoly.vertices[p].y - this.origin.y);
+                this.g.vertex(
+                    this.maskPoly.vertices[p].x - this.origin.x,
+                    this.maskPoly.vertices[p].y - this.origin.y
+                );
             }
             this.g.endShape(CLOSE);
         }
@@ -743,18 +756,28 @@ class GridTangle extends Tangle {
 
         if (this.gridXDivisions === undefined) {
             const minXSpacing = (typeof this.gridXSpacing === 'object' ? this.gridXSpacing.min : this.gridXSpacing);
-            this.gridXDivisions = (this.width / minXSpacing) + 2;
+            this.gridXDivisions = Math.ceil(this.width / minXSpacing) + 2;
         }
         if (this.gridYDivisions === undefined) {
             const minYSpacing = (typeof this.gridYSpacing === 'object' ? this.gridYSpacing.min : this.gridYSpacing);
-            this.gridYDivisions = (this.height / minYSpacing) + 2;
+            this.gridYDivisions = Math.ceil(this.height / minYSpacing) + 2;
         }
 
+        // Set grid origins in graphics coordinates (graphics buffer is already translated)
+        // For rotated tangles, grid must extend from far edge of buffer to fill all corners at any angle
         if (this.gridXOrigin === undefined) {
-            this.gridXOrigin = -Entanglement.getMinValue(this.gridXSpacing) / 2;
+            if (this.tangleRotate) {
+                this.gridXOrigin = -(this.width / 2) - Entanglement.getMinValue(this.gridXSpacing) / 2;
+            } else {
+                this.gridXOrigin = -Entanglement.getMinValue(this.gridXSpacing) / 2;
+            }
         }
         if (this.gridYOrigin === undefined) {
-            this.gridYOrigin = -Entanglement.getMinValue(this.gridYSpacing) / 2;
+            if (this.tangleRotate) {
+                this.gridYOrigin = -(this.height / 2) - Entanglement.getMinValue(this.gridYSpacing) / 2;
+            } else {
+                this.gridYOrigin = -Entanglement.getMinValue(this.gridYSpacing) / 2;
+            }
         }
     }
 
@@ -1766,7 +1789,6 @@ class Huggins extends GridTangle {
     constructor(mask, options) {
         if (typeof options === 'undefined') options = {};
         options.gridShow = false;
-        options.ignoreMask = true;
         options.allowableOptions = {
             holeDiameter: 'proportional',
             holeFillColor: 'black',

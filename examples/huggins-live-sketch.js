@@ -9,6 +9,7 @@ function setup() {
   bindControl('#redraw-button', () => redrawHuggins());
   bindControl('#randomize-button', () => randomizeInputs());
   bindControl('#export-svg-button', () => exportHugginsSVG());
+  bindControl('#download-button', () => downloadPreviewImage());
 
   const fields = [
     'holeDiameter',
@@ -124,8 +125,8 @@ function getHugginsOptions() {
 
 function getCanvasSize() {
   return {
-    width: Math.max(100, Math.min(1200, readNumber('canvasWidth', 600))),
-    height: Math.max(100, Math.min(1200, readNumber('canvasHeight', 600))),
+    width: Math.max(600, Math.min(1200, readNumber('canvasWidth', 600))),
+    height: Math.max(600, Math.min(1200, readNumber('canvasHeight', 600))),
   };
 }
 
@@ -139,7 +140,7 @@ function redrawHuggins() {
 
   background(255);
 
-  const buildOptions = { ...options, g: this };
+  const buildOptions = { ...options };
 
   huggins = new Huggins([
     new Point(0, 0),
@@ -148,7 +149,9 @@ function redrawHuggins() {
     new Point(0, canvasSize.height),
   ], buildOptions);
 
-  // No image needed, drawn directly
+  if (huggins && typeof huggins.paste === 'function') {
+    huggins.paste(new Point(huggins.origin.x, huggins.origin.y));
+  }
 }
 
 function exportHugginsSVG() {
@@ -158,6 +161,123 @@ function exportHugginsSVG() {
     redrawHuggins();
   }
   save(`huggins-${canvasSize.width}x${canvasSize.height}.svg`);
+}
+
+function downloadPreviewImage() {
+  const svgElement = document.querySelector('#canvas-container svg') || document.querySelector('svg');
+  if (!svgElement) {
+    saveCanvas('huggins-preview', 'png');
+    return;
+  }
+
+  const serializer = new XMLSerializer();
+  let svgString = serializer.serializeToString(svgElement);
+  if (!svgString.includes('xmlns="http://www.w3.org/2000/svg"')) {
+    svgString = svgString.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  if (!svgString.includes('xmlns:xlink="http://www.w3.org/1999/xlink"')) {
+    svgString = svgString.replace(/^<svg/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  }
+
+  if (!svgString.includes('width="')) {
+    svgString = svgString.replace(/^<svg/, `<svg width="${width}"`);
+  }
+  if (!svgString.includes('height="')) {
+    svgString = svgString.replace(/^<svg/, `<svg height="${height}"`);
+  }
+
+  const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+
+  const drawBitmap = bitmap => {
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = width;
+    tempCanvas.height = height;
+    const context = tempCanvas.getContext('2d');
+    context.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+    context.drawImage(bitmap, 0, 0, tempCanvas.width, tempCanvas.height);
+    if (bitmap.close) {
+      bitmap.close();
+    }
+    tempCanvas.toBlob(blob => {
+      if (!blob) {
+        saveCanvas('huggins-preview', 'png');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `huggins-${width}x${height}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  };
+
+  if (window.createImageBitmap) {
+    createImageBitmap(svgBlob)
+      .then(drawBitmap)
+      .catch(() => {
+        const url = URL.createObjectURL(svgBlob);
+        const image = new Image();
+        image.onload = () => {
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = width;
+          tempCanvas.height = height;
+          const context = tempCanvas.getContext('2d');
+          context.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+          context.drawImage(image, 0, 0, tempCanvas.width, tempCanvas.height);
+          URL.revokeObjectURL(url);
+          tempCanvas.toBlob(blob => {
+            if (!blob) {
+              saveCanvas('huggins-preview', 'png');
+              return;
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `huggins-${width}x${height}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(a.href);
+          }, 'image/png');
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          saveCanvas('huggins-preview', 'png');
+        };
+        image.src = url;
+      });
+  } else {
+    const url = URL.createObjectURL(svgBlob);
+    const image = new Image();
+    image.onload = () => {
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = width;
+      tempCanvas.height = height;
+      const context = tempCanvas.getContext('2d');
+      context.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+      context.drawImage(image, 0, 0, tempCanvas.width, tempCanvas.height);
+      URL.revokeObjectURL(url);
+      tempCanvas.toBlob(blob => {
+        if (!blob) {
+          saveCanvas('huggins-preview', 'png');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `huggins-${width}x${height}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+      }, 'image/png');
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      saveCanvas('huggins-preview', 'png');
+    };
+    image.src = url;
+  }
 }
 
 function draw() {
